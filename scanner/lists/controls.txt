@@ -1,0 +1,26 @@
+# Control domains expected to serve HTTP/3, chosen by hand to cover large
+# providers (Google, Meta, Cloudflare, Fastly, Akamai, Microsoft) and common
+# h3 servers (nginx, LiteSpeed, Caddy, quic-go). All 20 advertised h3 and
+# reached level 5 from a home network on 2026-10-24 (www.reddit.com and
+# www.wikipedia.org were replaced: they do not advertise h3). If a control
+# fails, check it by hand before blaming the client or the network.
+www.google.com
+www.youtube.com
+www.gstatic.com
+www.facebook.com
+www.instagram.com
+www.whatsapp.com
+cloudflare.com
+www.cloudflare.com
+blog.cloudflare.com
+cloudflare-quic.com
+discord.com
+www.fastly.com
+www.bing.com
+www.shopify.com
+quic.nginx.org
+www.litespeedtech.com
+caddyserver.com
+quic-go.net
+www.akamai.com
+www.linkedin.com

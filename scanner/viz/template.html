@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTP/3 Scan Results</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface-1: #fcfcfb;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --muted: #898781;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11,11,11,0.10);
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --good: #0ca30c;
+  --critical: #d03b3b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface-1: #1a1a19;
+    --text-primary: #f0efec;
+    --text-secondary: #c3c2b7;
+    --grid: #2c2c2a;
+    --axis: #383835;
+    --border: rgba(255,255,255,0.10);
+    --series-1: #3987e5;
+    --series-2: #d95926;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d;
+  --surface-1: #1a1a19;
+  --text-primary: #f0efec;
+  --text-secondary: #c3c2b7;
+  --grid: #2c2c2a;
+  --axis: #383835;
+  --border: rgba(255,255,255,0.10);
+  --series-1: #3987e5;
+  --series-2: #d95926;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--text-primary);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 0 0 2px; }
+.sub { color: var(--text-secondary); margin: 0 0 12px; }
+.card {
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px;
+  padding: 16px; margin: 16px 0;
+}
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.tile .label { color: var(--text-secondary); font-size: 13px; }
+.tile .value { font-size: 24px; font-weight: 600; margin-top: 2px; }
+.tile .note { color: var(--muted); font-size: 12px; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--text-secondary); font-size: 13px; margin: 4px 0 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+svg .tick { fill: var(--muted); }
+svg .strong { fill: var(--text-primary); }
+.mark { cursor: default; }
+.mark:hover, .mark:focus { opacity: 0.8; outline: none; }
+details { margin-top: 10px; color: var(--text-secondary); }
+summary { cursor: pointer; font-size: 13px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--text-secondary); font-weight: 600; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+.ok { color: var(--text-primary); }
+.status { display: inline-flex; align-items: center; gap: 6px; }
+.status i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.note { color: var(--muted); font-size: 12px; margin-top: 6px; }
+#tip {
+  position: fixed; pointer-events: none; z-index: 10; display: none;
+  background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  max-width: 320px;
+}
+#tip .v { font-weight: 600; font-size: 14px; }
+#tip .k { color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<main>
+  <h1>HTTP/3 scan results</h1>
+  <p class="sub" id="subtitle"></p>
+  <div class="tiles" id="tiles"></div>
+
+  <section class="card">
+    <h2>From target to working HTTP/3</h2>
+    <p class="sub">Domains at each step. A domain counts at L4/L5 if any of its endpoints gets there.</p>
+    <div id="funnel"></div>
+    <details><summary>Table</summary><div id="funnel-table"></div></details>
+  </section>
+
+  <section class="card">
+    <h2>Ladder level by advertisement source</h2>
+    <p class="sub">Probed endpoints (one per origin, ALPN, address and port). Skipped endpoints are not shown.</p>
+    <div class="legend"><span><i class="sw" style="background:var(--series-1)"></i>Alt-Svc header</span><span><i class="sw" style="background:var(--series-2)"></i>HTTPS DNS record</span></div>
+    <div id="ladder"></div>
+    <p class="note" id="ladder-note"></p>
+    <details><summary>Table</summary><div id="ladder-table"></div></details>
+  </section>
+
+  <section class="card">
+    <h2>Where each domain's endpoints land</h2>
+    <p class="sub">One row per domain, one dot per source and level; the number is how many endpoints share that dot.</p>
+    <div class="legend"><span><i class="dot" style="background:var(--series-1)"></i>Alt-Svc header</span><span><i class="dot" style="background:var(--series-2)"></i>HTTPS DNS record</span></div>
+    <div id="domains"></div>
+    <details><summary>Table</summary><div id="domains-table"></div></details>
+  </section>
+
+  <section class="card">
+    <h2>Handshake time</h2>
+    <p class="sub">Completed QUIC handshakes, one dot per distinct time (ms), from the campus network.</p>
+    <div id="hs"></div>
+    <details><summary>Table</summary><div id="hs-table"></div></details>
+  </section>
+
+  <section class="card">
+    <h2>Advertised ALPN tokens</h2>
+    <p class="sub">Alt-Svc entries across all redirect hops, and ALPN values in HTTPS records. Draft tokens (h3-NN) are recorded but not probed.</p>
+    <div class="legend"><span><i class="sw" style="background:var(--series-1)"></i>Alt-Svc header</span><span><i class="sw" style="background:var(--series-2)"></i>HTTPS DNS record</span></div>
+    <div id="tokens"></div>
+    <details><summary>Table</summary><div id="tokens-table"></div></details>
+  </section>
+
+  <section class="card">
+    <h2>Failures (endpoints below L5)</h2>
+    <div class="scroll" id="failures"></div>
+  </section>
+
+  <section class="card" id="test-card">
+    <h2>Local test server validation</h2>
+    <p class="sub" id="test-sub"></p>
+    <div class="scroll" id="test"></div>
+  </section>
+</main>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const DATA = /*DATA*/null;
+const NS = "http://www.w3.org/2000/svg";
+const SRC = { altsvc: "Alt-Svc header", https_rr: "HTTPS DNS record" };
+const SRC_VAR = { altsvc: "var(--series-1)", https_rr: "var(--series-2)" };
+const LEVELS = ["L0 no UDP reply", "L1 QUIC reply", "L2 h3 handshake", "L3 valid cert", "L4 HTTP/3 response", "L5 matches HTTP/2"];
+
+function el(tag, attrs = {}, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function text(parent, x, y, s, attrs = {}) {
+  const t = el("text", { x, y, ...attrs }, parent);
+  t.textContent = s;
+  return t;
+}
+function h(tag, s, cls) {
+  const n = document.createElement(tag);
+  if (s !== undefined) n.textContent = s;
+  if (cls) n.className = cls;
+  return n;
+}
+// Bar with a 4px rounded data end and a square baseline (horizontal bar from x0).
+function hbarPath(x0, y, w, hgt) {
+  const r = Math.min(4, w, hgt / 2);
+  if (w <= 0) return "";
+  return `M${x0},${y}h${w - r}a${r},${r} 0 0 1 ${r},${r}v${hgt - 2 * r}a${r},${r} 0 0 1 -${r},${r}h-${w - r}z`;
+}
+function vbarPath(x, base, wid, hgt) {
+  const r = Math.min(4, hgt, wid / 2);
+  if (hgt <= 0) return "";
+  return `M${x},${base}v-${hgt - r}a${r},${r} 0 0 1 ${r},-${r}h${wid - 2 * r}a${r},${r} 0 0 1 ${r},${r}v${hgt - r}z`;
+}
+// Rounds the axis max up so four equal ticks land on clean numbers.
+function niceMax(v) {
+  const raw = Math.max(v, 4) / 4, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * p).find(s => s >= raw && Number.isInteger(s)) ?? Math.ceil(raw);
+  return step * 4;
+}
+function table(container, head, rows, numCols = []) {
+  const t = h("table");
+  const tr = t.createTHead().insertRow();
+  head.forEach(c => tr.appendChild(h("th", c)));
+  const b = t.createTBody();
+  rows.forEach(r => {
+    const row = b.insertRow();
+    r.forEach((c, i) => {
+      const td = row.insertCell();
+      if (c instanceof Node) td.appendChild(c); else td.textContent = c;
+      if (numCols.includes(i)) td.className = "num";
+    });
+  });
+  container.replaceChildren(t);
+}
+
+// Tooltip: value first, then labels. Content via textContent only.
+const tip = document.getElementById("tip");
+function tipShow(ev, value, lines) {
+  tip.replaceChildren(h("div", value, "v"), ...lines.map(l => h("div", l, "k")));
+  tip.style.display = "block";
+  const r = tip.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (ev.clientX === undefined) { const b = ev.target.getBoundingClientRect(); x = b.right + 8; y = b.top; }
+  if (x + r.width > innerWidth - 8) x = Math.max(8, (ev.clientX ?? x) - r.width - 14);
+  if (y + r.height > innerHeight - 8) y = innerHeight - r.height - 8;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function tipHide() { tip.style.display = "none"; }
+function hover(node, value, lines) {
+  node.setAttribute("tabindex", "0");
+  node.setAttribute("class", (node.getAttribute("class") || "") + " mark");
+  node.setAttribute("aria-label", [value, ...lines].join(", "));
+  const show = ev => tipShow(ev, value, lines);
+  node.addEventListener("pointermove", show);
+  node.addEventListener("focus", show);
+  node.addEventListener("pointerleave", tipHide);
+  node.addEventListener("blur", tipHide);
+}
+function width(id) { return Math.max(300, document.getElementById(id).clientWidth); }
+
+function renderTiles() {
+  const box = document.getElementById("tiles");
+  box.replaceChildren(...DATA.tiles.map(t => {
+    const d = h("div", undefined, "tile");
+    d.append(h("div", t.label, "label"), h("div", t.value, "value"));
+    if (t.note) d.append(h("div", t.note, "note"));
+    return d;
+  }));
+}
+
+function renderFunnel() {
+  const W = width("funnel"), rows = DATA.funnel, barH = 22, gap = 14, left = Math.min(190, W * 0.4), right = 70;
+  const H = rows.length * (barH + gap);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Funnel of domains" });
+  const max = rows[0].n || 1, scale = (W - left - right) / max;
+  rows.forEach((r, i) => {
+    const y = i * (barH + gap);
+    text(svg, left - 10, y + barH / 2 + 4, r.label, { "text-anchor": "end" });
+    el("line", { x1: left, x2: left, y1: y - 4, y2: y + barH + 4, stroke: "var(--axis)" }, svg);
+    const p = el("path", { d: hbarPath(left, y, Math.max(r.n * scale, r.n ? 2 : 0), barH), fill: "var(--series-1)" }, svg);
+    const pct = i === 0 ? "" : ` (${Math.round(100 * r.n / max)}% of targets)`;
+    text(svg, left + r.n * scale + 6, y + barH / 2 + 4, String(r.n), { class: "strong" });
+    const hit = el("rect", { x: left, y: y - gap / 2, width: W - left, height: barH + gap, fill: "transparent" }, svg);
+    hover(hit, `${r.n} domains`, [r.label + pct]);
+    void p;
+  });
+  document.getElementById("funnel").replaceChildren(svg);
+  table(document.getElementById("funnel-table"), ["Step", "Domains"], rows.map(r => [r.label, r.n]), [1]);
+}
+
+function groupedColumns(id, cats, series, values, catLabel) {
+  // values[s][i] for series s and category i
+  const W = width(id), H = 240, top = 12, bottom = 44, left = 36, right = 8;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  const max = niceMax(Math.max(1, ...series.flatMap(s => values[s])));
+  const ph = H - top - bottom, band = (W - left - right) / cats.length;
+  const bw = Math.min(24, (band - 16) / series.length - 2);
+  for (let k = 0; k <= 4; k++) {
+    const v = max * k / 4, y = top + ph - ph * v / max;
+    el("line", { x1: left, x2: W - right, y1: y, y2: y, stroke: k ? "var(--grid)" : "var(--axis)" }, svg);
+    text(svg, left - 6, y + 4, String(Math.round(v)), { "text-anchor": "end", class: "tick" });
+  }
+  cats.forEach((c, i) => {
+    const cx = left + band * i + band / 2, groupW = series.length * bw + (series.length - 1) * 2;
+    series.forEach((s, j) => {
+      const v = values[s][i], hgt = ph * v / max, x = cx - groupW / 2 + j * (bw + 2);
+      if (v > 0) el("path", { d: vbarPath(x, top + ph, bw, Math.max(hgt, 2)), fill: SRC_VAR[s] }, svg);
+      if (v > 0) text(svg, x + bw / 2, top + ph - hgt - 5, String(v), { "text-anchor": "middle", class: "strong" });
+    });
+    const lbl = catLabel(c);
+    text(svg, cx, top + ph + 16, lbl[0], { "text-anchor": "middle" });
+    if (lbl[1] && band >= 80) text(svg, cx, top + ph + 31, lbl[1], { "text-anchor": "middle", class: "tick" });
+    const hit = el("rect", { x: left + band * i, y: top, width: band, height: ph, fill: "transparent" }, svg);
+    hover(hit, lbl.join(" "), series.map(s => `${SRC[s]}: ${values[s][i]}`));
+  });
+  document.getElementById(id).replaceChildren(svg);
+}
+
+function renderLadder() {
+  const L = DATA.ladder, cats = [0, 1, 2, 3, 4, 5];
+  groupedColumns("ladder", cats, ["altsvc", "https_rr"], L, c => [`L${c}`, LEVELS[c].slice(3)]);
+  const sk = Object.entries(DATA.skipped).map(([r, n]) => `${n} ${r}`).join(", ");
+  document.getElementById("ladder-note").textContent = sk ? `Skipped: ${sk}.` : "";
+  table(document.getElementById("ladder-table"), ["Level", "Alt-Svc", "HTTPS RR"],
+    cats.map(c => [LEVELS[c], L.altsvc[c], L.https_rr[c]]), [1, 2]);
+}
+
+function renderDomains() {
+  const rows = DATA.domains, W = width("domains"), rowH = 30, top = 28, left = Math.min(170, W * 0.38), right = 12;
+  const H = top + rows.length * rowH + 4;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Ladder level per domain" });
+  const band = (W - left - right) / 6;
+  for (let lv = 0; lv < 6; lv++) {
+    const x = left + band * lv + band / 2;
+    text(svg, x, 14, `L${lv}`, { "text-anchor": "middle", class: "tick" });
+    el("line", { x1: x, x2: x, y1: top - 6, y2: H, stroke: "var(--grid)" }, svg);
+  }
+  rows.forEach((r, i) => {
+    const y = top + i * rowH + rowH / 2;
+    text(svg, left - 10, y + 4, r.domain, { "text-anchor": "end", class: r.best === 5 ? "strong" : "" });
+    el("line", { x1: left, x2: W - right, y1: y, y2: y, stroke: "var(--grid)", "stroke-width": 0.5 }, svg);
+    r.cells.forEach(c => {
+      const x = left + band * c.level + band / 2 + (c.source === "altsvc" ? -9 : 9);
+      const g = el("g", {}, svg);
+      el("circle", { cx: x, cy: y, r: 12, fill: "transparent" }, g);
+      el("circle", { cx: x, cy: y, r: 5, fill: SRC_VAR[c.source], stroke: "var(--surface-1)", "stroke-width": 2 }, g);
+      if (c.n > 1) text(g, x + (c.source === "altsvc" ? -9 : 9), y + 4, String(c.n), { "text-anchor": c.source === "altsvc" ? "end" : "start", class: "tick" });
+      hover(g, `${c.n} endpoint${c.n > 1 ? "s" : ""} at L${c.level}`, [r.domain, SRC[c.source], c.reasons]);
+    });
+  });
+  document.getElementById("domains").replaceChildren(svg);
+  if (DATA.omitted) {
+    document.getElementById("domains").appendChild(
+      h("p", `${DATA.omitted} more domains at L5 are not shown.`, "note"));
+  }
+  table(document.getElementById("domains-table"), ["Domain", "Best level", "Source", "Level", "Endpoints", "Reason"],
+    rows.flatMap(r => r.cells.map(c => [r.domain, "L" + r.best, SRC[c.source], "L" + c.level, c.n, c.reasons])), [4]);
+}
+
+function renderHandshakes() {
+  const rows = DATA.handshakes, W = width("hs"), rowH = 26, top = 8, bottom = 30, left = Math.min(170, W * 0.38), right = 16;
+  const H = top + rows.length * rowH + bottom;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Handshake times" });
+  const max = niceMax(Math.max(1, ...rows.flatMap(r => r.ms)));
+  const sx = v => left + (W - left - right) * v / max, base = top + rows.length * rowH;
+  for (let k = 0; k <= 4; k++) {
+    const v = max * k / 4, x = sx(v);
+    el("line", { x1: x, x2: x, y1: top, y2: base, stroke: k ? "var(--grid)" : "var(--axis)" }, svg);
+    text(svg, x, base + 16, `${Math.round(v)} ms`, { "text-anchor": "middle", class: "tick" });
+  }
+  rows.forEach((r, i) => {
+    const y = top + i * rowH + rowH / 2;
+    text(svg, left - 10, y + 4, r.domain, { "text-anchor": "end" });
+    r.ms.forEach(v => {
+      const g = el("g", {}, svg);
+      el("circle", { cx: sx(v), cy: y, r: 12, fill: "transparent" }, g);
+      el("circle", { cx: sx(v), cy: y, r: 4.5, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 2 }, g);
+      hover(g, `${v} ms`, [r.domain]);
+    });
+  });
+  document.getElementById("hs").replaceChildren(svg);
+  table(document.getElementById("hs-table"), ["Domain", "Handshake times (ms)"], rows.map(r => [r.domain, r.ms.join(", ")]));
+}
+
+function renderTokens() {
+  const T = DATA.tokens, vals = { altsvc: T.map(t => t.altsvc), https_rr: T.map(t => t.https_rr) };
+  groupedColumns("tokens", T.map(t => t.token), ["altsvc", "https_rr"], vals, c => [c, ""]);
+  table(document.getElementById("tokens-table"), ["Token", "Alt-Svc entries", "HTTPS RR"],
+    T.map(t => [t.token, t.altsvc, t.https_rr]), [1, 2]);
+}
+
+function renderFailures() {
+  const box = document.getElementById("failures");
+  if (!DATA.failures.length) { box.replaceChildren(h("p", "No endpoints below L5.", "sub")); return; }
+  table(box, ["Level", "Reason", "Endpoints", "Domains", "Example error"],
+    DATA.failures.map(f => ["L" + f.level, f.reason, f.n, f.domains, f.example]), [2]);
+}
+
+function renderTest() {
+  const card = document.getElementById("test-card");
+  if (!DATA.test.length) { card.style.display = "none"; return; }
+  const pass = DATA.test.filter(t => t.ok).length;
+  document.getElementById("test-sub").textContent = `Run ${DATA.test_run}: ${pass} of ${DATA.test.length} cases match the expected result.`;
+  const status = ok => {
+    const s = h("span", ok ? "Pass" : "Mismatch", "status");
+    const i = document.createElement("i");
+    i.style.background = ok ? "var(--good)" : "var(--critical)";
+    s.prepend(i);
+    return s;
+  };
+  table(document.getElementById("test"), ["Case", "Port", "Expected", "Got", ""],
+    DATA.test.map(t => [t.case, t.port, t.expect, t.got, status(t.ok)]), [1]);
+}
+
+function renderAll() {
+  renderFunnel(); renderLadder(); renderDomains(); renderHandshakes(); renderTokens();
+}
+document.getElementById("subtitle").textContent =
+  `Run ${DATA.run}. ${DATA.where}.`;
+renderTiles(); renderAll(); renderFailures(); renderTest();
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(renderAll, 120); });
+</script>
+</body>
+</html>

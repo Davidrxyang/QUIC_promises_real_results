@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTP/3 Deployment Research</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 680px; margin: 40px auto; padding: 0 16px; color: #1b1b1b; background: #fff; }
+  h1 { font-size: 22px; }
+  code { background: #f2f2f2; padding: 1px 4px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>HTTP/3 deployment research</h1>
+<p>This machine (<code>__IPV4__</code>, <code>__IPV6__</code>) is used for an academic
+measurement study at the University of Virginia. The study asks whether websites that
+advertise HTTP/3 (through the <code>Alt-Svc</code> header or HTTPS DNS records) actually
+serve it.</p>
+<p>For each website in a sample of popular sites, we request the homepage once over
+HTTP/2 and once over HTTP/3 (QUIC, UDP port 443 or the advertised port), a few times
+over several weeks. We do not crawl beyond the homepage, follow links, or test for
+vulnerabilities. We read <code>/robots.txt</code> first and do not request the homepage
+if it is disallowed for <code>http3-scan</code> or <code>*</code>. Requests carry the User-Agent
+<code>Mozilla/5.0 (compatible; http3-scan/...; HTTP/3 deployment research, University of Virginia; ...)</code>.</p>
+<h2>Opting out</h2>
+<p>To have your domains excluded from all future measurements, email
+<a href="mailto:__CONTACT__">__CONTACT__</a> with the domain names. We honor every
+request, usually within one day.</p>
+</body>
+</html>

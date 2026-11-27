@@ -1,0 +1,12 @@
+data/
+lists/tranco-*.csv
+/h3scan
+/h3variant
+/testserver/testserver
+testserver/certs/
+.venv/
+viz/*.html
+!viz/template.html
+viz/png/
+__pycache__/
+lists/asdata/

@@ -1,0 +1,2 @@
+# Do-not-scan list: one domain per line; also excludes subdomains.
+# Add any domain whose operator opts out.
