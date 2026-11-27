@@ -226,9 +226,13 @@ Results: `results/tum2021_today.md`, `results/tum2021_diagnosis.md`.
 
 ## Data
 
-`results/` holds the summary reports behind the paper. The raw per-run data
-(JSON lines, about 14 GB for all runs) is not in this repository.
-<!-- TODO: link to the dataset release (anonymized: no page titles or bodies) -->
+`results/` holds the summary reports behind the paper. The measurement data
+(every run, JSON lines, zstd-compressed, 332 MB) is on Zenodo:
+[doi:10.5281/zenodo.24613210](https://doi.org/10.5281/zenodo.24613210). Its contents and what was removed (page titles, our
+own vantage addresses) are described in `scanner/DATASET.md`; it was built
+with `scripts/export_dataset.py`. To rerun an analysis on it, unpack it
+into `scanner/data/` and decompress the files (`zstd -d`), renaming
+`endpoints.jsonl` to `classified.jsonl`.
 
 Endpoint IDs are a hash of (domain, origin, signal, ALPN, host, port,
 address), so rows from different runs and vantage points line up.
